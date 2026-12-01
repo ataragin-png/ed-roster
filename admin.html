@@ -347,7 +347,7 @@ if(!S.locInit){S.locInit=1;for(const t of S.types)if(t.loc===undefined)t.loc=DEF
 if(!S.sigInit){S.sigInit=1;for(const t of S.types)if(t.signer===undefined)t.signer=['n','v','bv','p'].includes(t.code);for(const p of S.people)if(p.signer===undefined)p.signer=['דוד','אשר','טבקמן','יוני י','דנה','אוריה','אברהם','יוסי','באסל'].includes(p.name.trim());try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}scheduleSync()}
 let syncTimer=null,syncMsg='';
-const BUILD='5.11.2026 גרסה 86';
+const BUILD='1.12.2026 גרסה 88';
 function setSync(t){syncMsg=t;const el=document.getElementById('sync');if(el){el.textContent=t+(t?' · ':'')+BUILD;el.style.color=/נכשל|אין חיבור|צריך לעדכן/.test(t)?'var(--danger)':'var(--muted)';el.style.fontWeight=/נכשל|אין חיבור|צריך לעדכן/.test(t)?'700':'400'}}
 function scheduleSync(){if(!(S.settings&&S.settings.apiUrl&&S.settings.apiKey))return;clearTimeout(syncTimer);setSync('שומר בגיליון…');syncTimer=setTimeout(pushState,2500)}
 function monthTab(key){
@@ -362,13 +362,23 @@ function monthTab(key){
     return{name:kLabel(key)+(M().final?' (סופי)':''),base:kLabel(key),rows};
   }finally{S.cur=saveCur}
 }
+/* v88: לוח שכבר פורסם מתעדכן אוטומטית אצל המתמחים אחרי כל שמירה (בלי שאלות ובלי מיילים) */
+let repubT=null;
+function scheduleRepublish(){const key=S.cur;if(!apiOn()||!M().publishedAt)return;clearTimeout(repubT);repubT=setTimeout(()=>silentRepublish(key),15000)}
+async function silentRepublish(key){if(pubBusy||S.cur!==key||!M().publishedAt)return;pubBusy=true;
+  try{const res=await allSwaps(12,()=>{if(S.cur!==key)throw new Error('switch')});if(S.cur!==key)return;
+    const{code}=calWithSwaps(res);
+    const r=await fetch(S.settings.apiUrl,{method:'POST',body:JSON.stringify({action:'publish',key:S.settings.apiKey,m:key,cal:code})});const j=await r.json();
+    if(j.ok){M().publishedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};setSync('הלוח המפורסם עודכן '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}))}
+    return j.ok}
+  catch(e){return false}finally{pubBusy=false}}
 async function pushState(){
   if(!(S.settings.apiUrl&&S.settings.apiKey))return;
   if(!S.synced){loadFromServer();return}
   try{ensurePlanNames();const st={...S,settings:{...S.settings,apiKey:''}};
     const ts=S.savedAt;const r=await fetch(S.settings.apiUrl,{method:'POST',body:JSON.stringify({action:'saveState',key:S.settings.apiKey,ts,base:S.baseTs||0,state:JSON.stringify({...st,baseTs:ts}),tab:monthTab(S.cur)})});const j=await r.json();
     if(!j.ok&&j.error==='stale'){staleReload();return}
-    if(j.ok){S.baseTs=ts;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+    if(j.ok){S.baseTs=ts;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};scheduleRepublish()}
     if(!j.ok)throw new Error(j.error==='key'?'המפתח לא תואם':j.error==='action'?'צריך לעדכן את הקוד בגיליון':String(j.error));
     setSync('נשמר בגיליון '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
     if(S.boardSync&&S.boardSync[S.cur])exportBoard(true,true);else if(autoBoardOk())exportBoard(false,true)}
