@@ -311,6 +311,8 @@ if(!S.settings.req)S.settings.req={...REQ_DEFAULT};
 if(!S.settings.req.deadlines)S.settings.req.deadlines={'2026-10':'2026-09-29T09:00'};
 if(!Array.isArray(S.pending))S.pending=[];
 if(!S.settings.apiUrl)S.settings.apiUrl='https://script.google.com/macros/s/AKfycbxExDfD1t_dGu8UCFcNvCIx05IiXz4FqlD6j6hdKQiuTGe_6D4Y0XrDSecNeYzsQL63Fg/exec';
+/* v89: קישור התקנה למכשיר חדש (למשל טלפון): admin.html#k=<מפתח>. המפתח נשמר במכשיר בלבד ונמחק מהכתובת */
+try{const hk=new URLSearchParams(location.hash.slice(1)).get('k');if(hk){S.settings.apiKey=hk;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
 for(const key in S.months){const mo=S.months[key];if(!mo.autoHol){const a=autoTypes(key);for(const d in a)if(!mo.dayTypes[d])mo.dayTypes[d]=a[d];mo.autoHol=1}}
 /* v72: ביטול הדרישה הקודמת (חותם רק בבוקר אגף א): מספיק חותם בבוקר אגף א או בצד ב (בוקר+תורנות) */
 if(!S.v22){S.v22=1;const m=S.types.find(t=>t.code==='m');if(m&&m.sigReq){m.sigReq[5]=0;m.sigReq[6]=0}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -347,7 +349,7 @@ if(!S.locInit){S.locInit=1;for(const t of S.types)if(t.loc===undefined)t.loc=DEF
 if(!S.sigInit){S.sigInit=1;for(const t of S.types)if(t.signer===undefined)t.signer=['n','v','bv','p'].includes(t.code);for(const p of S.people)if(p.signer===undefined)p.signer=['דוד','אשר','טבקמן','יוני י','דנה','אוריה','אברהם','יוסי','באסל'].includes(p.name.trim());try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}scheduleSync()}
 let syncTimer=null,syncMsg='';
-const BUILD='1.12.2026 גרסה 88';
+const BUILD='3.12.2026 גרסה 89';
 function setSync(t){syncMsg=t;const el=document.getElementById('sync');if(el){el.textContent=t+(t?' · ':'')+BUILD;el.style.color=/נכשל|אין חיבור|צריך לעדכן/.test(t)?'var(--danger)':'var(--muted)';el.style.fontWeight=/נכשל|אין חיבור|צריך לעדכן/.test(t)?'700':'400'}}
 function scheduleSync(){if(!(S.settings&&S.settings.apiUrl&&S.settings.apiKey))return;clearTimeout(syncTimer);setSync('שומר בגיליון…');syncTimer=setTimeout(pushState,2500)}
 function monthTab(key){
