@@ -349,7 +349,7 @@ if(!S.locInit){S.locInit=1;for(const t of S.types)if(t.loc===undefined)t.loc=DEF
 if(!S.sigInit){S.sigInit=1;for(const t of S.types)if(t.signer===undefined)t.signer=['n','v','bv','p'].includes(t.code);for(const p of S.people)if(p.signer===undefined)p.signer=['דוד','אשר','טבקמן','יוני י','דנה','אוריה','אברהם','יוסי','באסל'].includes(p.name.trim());try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}scheduleSync()}
 let syncTimer=null,syncMsg='';
-const BUILD='3.12.2026 גרסה 89';
+const BUILD='7.12.2026 גרסה 90';
 function setSync(t){syncMsg=t;const el=document.getElementById('sync');if(el){el.textContent=t+(t?' · ':'')+BUILD;el.style.color=/נכשל|אין חיבור|צריך לעדכן/.test(t)?'var(--danger)':'var(--muted)';el.style.fontWeight=/נכשל|אין חיבור|צריך לעדכן/.test(t)?'700':'400'}}
 function scheduleSync(){if(!(S.settings&&S.settings.apiUrl&&S.settings.apiKey))return;clearTimeout(syncTimer);setSync('שומר בגיליון…');syncTimer=setTimeout(pushState,2500)}
 function monthTab(key){
@@ -383,7 +383,7 @@ async function pushState(){
     if(j.ok){S.baseTs=ts;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};scheduleRepublish()}
     if(!j.ok)throw new Error(j.error==='key'?'המפתח לא תואם':j.error==='action'?'צריך לעדכן את הקוד בגיליון':String(j.error));
     setSync('נשמר בגיליון '+new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}));
-    if(S.boardSync&&S.boardSync[S.cur])exportBoard(true,true);else if(autoBoardOk())exportBoard(false,true)}
+    if(M().boardHold){/* v90: החודש מוסתר מהמתמחים — לא מייצאים אוטומטית ללוח התורנויות */}else if(S.boardSync&&S.boardSync[S.cur])exportBoard(true,true);else if(autoBoardOk())exportBoard(false,true)}
   catch(e){setSync('השמירה בגיליון נכשלה: '+e.message)}
 }
 /* v69: הגנה מדריסה. כל שמירה נשלחת עם הגרסה שעליה היא מבוססת. אם בינתיים נשמרה בגיליון גרסה אחרת (ממכשיר אחר), השרת דוחה, והאתר טוען את הגרסה העדכנית */
@@ -1759,10 +1759,13 @@ function autoBoardOk(){const n=new Date(),now=`${n.getFullYear()}-${pad2(n.getMo
 async function exportBoard(overwrite,silent){
   const st=S.settings;if(!apiOn()){if(!silent)toast('צריך שרת ומפתח');return}
   const id=boardId();if(!id){if(!silent)toast('אין קישור ללוח התורנויות בלשונית משמרות וכללים',4000);return}
-  const{rows,wk}=boardRows();const name=boardTabName(),sig=boardSig(rows);S.boardSync=S.boardSync||{};
-  if(silent&&S.boardSync[S.cur]&&S.boardSync[S.cur].hash===sig)return;
-  if(!silent&&!(await preflight('ייצוא ללוח התורנויות')))return;
-  if(boardBusy)return;boardBusy=true;
+  if(silent&&M().boardHold)return;if(!silent&&M().boardHold){M().boardHold=false}
+  if(boardBusy)return;boardBusy=true;S.boardSync=S.boardSync||{};
+  /* v90: סנכרון דו־כיווני — לפני שכותבים לגיליון, קודם מושכים ממנו שינויים שנעשו ישירות בגיליון, כדי לא לדרוס אותם */
+  if(S.boardSync[S.cur]){try{await importBoard(false)}catch(e){}}
+  const{rows,wk}=boardRows();const name=boardTabName(),sig=boardSig(rows);
+  if(silent&&S.boardSync[S.cur]&&S.boardSync[S.cur].hash===sig){boardBusy=false;return}
+  if(!silent&&!(await preflight('ייצוא ללוח התורנויות'))){boardBusy=false;return}
   try{const r=await fetch(st.apiUrl,{method:'POST',body:JSON.stringify({action:'exportBoard',key:st.apiKey,id,name,rows,weekend:wk,overwrite:!!overwrite})});const j=await r.json();
     if(!j.ok){if(j.error==='exists'&&!silent){boardBusy=false;if(confirm(`בלוח התורנויות כבר יש לשונית בשם "${name}". להחליף אותה בלוח הנוכחי?`))return exportBoard(true);return}
       throw new Error(j.error==='action'?'צריך לעדכן את הקוד בגיליון':j.error==='key'?'המפתח לא תואם':String(j.error))}
