@@ -264,7 +264,7 @@ function autoHolidays(key){
 }
 function autoTypes(key){const a=autoHolidays(key),o={};for(const d in a)o[d]=a[d].t;return o}
 function holName(key,d){return autoHolidays(key)[d]?.name||''}
-const DEF_LOC={m:'אגף א',n:'אגף א',b:'צד ב',v:'צד ב',bv:'צד ב',g:'צד ג',p:'צד ג',c:'מהלכים פנימית',mc:'מהלכים כירורגיה',nc:'מהלכים כירורגיה',o:'אורטופדיה',z:'אורטופדיה',k:'ילדים',i:'טיפול נמרץ',a:'מד״א'};
+const DEF_LOC={m:'אגף א',n:'אגף א',b:'צד ב',v:'צד ב',bv:'צד ב',g:'צד ג',g11:'צד ג',p:'צד ג',c:'מהלכים פנימית',mc:'מהלכים כירורגיה',nc:'מהלכים כירורגיה',o:'אורטופדיה',z:'אורטופדיה',k:'ילדים',i:'טיפול נמרץ',a:'מד״א'};
 const KIDS_OK=['אשר','דוד','יוני י','אברהם','ווד'];
 const REQ_DEFAULT={A:6,R:5,wkA:3,wkR:2,deadline:''};
 
@@ -278,6 +278,8 @@ function defaultTypes(){
     T('v','תורנות צד ב','תור ב','duty','16:00','08:00',['A','R'],wkd,'teal'),
     T('bv','בוקר + תורנות צד ב (סופ״ש)','ב+ת','duty','08:00','08:00',['R'],wke,'teal'),
     T('g','בוקר צד ג','ג׳','day','08:00','16:00',['R'],none,'slate'),
+    T('g11','בוקר צד ג מ־11 (למי שבתורנות באותו יום)','ג׳11','day','11:00','16:00',['R'],none,'slate'),
+    T('bx','בוקר צד ב/ג נוסף','ב/ג+','day','08:00','16:00',['R'],none,'slate'),
     T('p','תורנות צד ג (פנימית)','פנ׳','duty','16:00','08:00',['A','R'],none,'rose'),
     T('c','מהלכים פנימית (פנימית ב)','מהל פנ','duty','16:00','08:00',['A','R'],none,'rose'),
     T('mc','בוקר מהלכים כירורגיה','כיר ב','shift','09:00','21:00',['A','R'],wkd,'olive'),
@@ -317,6 +319,10 @@ for(const key in S.months){const mo=S.months[key];if(!mo.autoHol){const a=autoTy
 /* v72: ביטול הדרישה הקודמת (חותם רק בבוקר אגף א): מספיק חותם בבוקר אגף א או בצד ב (בוקר+תורנות) */
 if(!S.v22){S.v22=1;const m=S.types.find(t=>t.code==='m');if(m&&m.sigReq){m.sigReq[5]=0;m.sigReq[6]=0}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* v78: מד״א גם לרוטציונרים (בוקר אחד לכל רוטציונר בפנימית) */
+/* v91: בוקר צד ג מ־11 — מי שעושה תורנות באותו יום יכול להגיע לבוקר צד ג מ־11:00, רק כשאין מישהו פנוי לבוקר מלא */
+if(!S.v24){S.v24=1;if(!S.types.some(t=>t.code==='g11')){const g=S.types.find(t=>t.code==='g');const t=T('g11','בוקר צד ג מ־11 (למי שבתורנות באותו יום)','ג׳11','day','11:00','16:00',g?g.groups.slice():['R'],[0,0,0,0,0,0,0],'slate');S.types.splice(S.types.indexOf(g)+1,0,{...t,signer:false,loc:'צד ג',extra:false,internal:false,restrict:false,filler:false,late:false,sigReq:null,forSigners:false})}
+  if(!S.types.some(t=>t.code==='bx')){const g=S.types.find(t=>t.code==='g11');const t=T('bx','בוקר צד ב/ג נוסף','ב/ג+','day','08:00','16:00',g?g.groups.slice():['R'],[0,0,0,0,0,0,0],'slate');S.types.splice(S.types.indexOf(g)+1,0,{...t,signer:false,loc:'',extra:false,internal:false,restrict:false,filler:false,late:false,sigReq:null,forSigners:false})}
+  if(S.settings.boardCols&&!/g11/.test(S.settings.boardCols))S.settings.boardCols=S.settings.boardCols.replace(/^(\s*בוקר צד ג\s*:\s*g)\s*$/m,'$1, g11, bx');try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.v23){S.v23=1;const a=S.types.find(t=>t.code==='a');if(a&&!a.groups.includes('R'))a.groups.push('R');try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.v19){S.v19=1;const ab=S.people.find(p=>norm(p.name)==='אברהם');if(ab){ab.rules=ab.rules||{};if(ab.rules.dbl===undefined)ab.rules.dbl=true}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.v18){S.v18=1;const as=S.people.find(p=>norm(p.name)==='אשר');if(as){as.rules=as.rules||{};if(as.rules.aS===undefined)as.rules.aS=10}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -714,9 +720,16 @@ function fillHomeMornings(){analyzeErrsBase=analyze().errs;const N=dim(),ids=ros
   const cnt=p=>{let k=0;for(let d=1;d<=N;d++)if(cellOf(p,d).c.some(c=>c==='b'||c==='g'))k++;return k};
   const cntB=p=>{let k=0;for(let d=1;d<=N;d++)if(cellOf(p,d).c.includes('b'))k++;return k};
   const pick=(t,d)=>{const ctx=buildCtx();let top=null,ts=-1e9;for(const p of home){const e=evaluate(p,t,d,ctx);if(e.hard)continue;const sc=(t.code==='b'?-3*cntB(p)-cnt(p):-3*cnt(p))+e.score*0.1;if(sc>ts){ts=sc;top=p}}return top};
+  /* v91: אין מי שפנוי לבוקר צד ג מלא — מי שבתורנות (16:00) באותו יום מגיע מ־11:00 */
+  const g11T=typeBy('g11');
+  const pickG11=d=>{if(!g11T)return null;const e0=analyze().errs;let top=null,ts=-1e9;
+    for(const p of home){const y=cellOf(p,d);if(y.mk==='vac'||!y.c.length)continue;const ts_=y.c.map(typeBy);if(!ts_.every(t=>t&&t.kind==='duty'&&t.start==='16:00'))continue;
+      const snap=JSON.stringify(M().cells);setCell(p,d,{c:[],mk:y.mk});const e=evaluate(p,g11T,d,buildCtx());M().cells=JSON.parse(snap);if(e.hard)continue;
+      setCell(p,d,{c:[...y.c,'g11'],mk:y.mk});const ok=analyze().errs<=e0;M().cells=JSON.parse(snap);if(!ok)continue;
+      const sc=-3*cnt(p)+e.score*0.1;if(sc>ts){ts=sc;top=p}}return top};
   for(let d=1;d<=N;d++){if(!need('b',d))continue;
     {const h=filled('b',d)[0];if(h&&!home.includes(h)){const x=cellOf(h,d);setCell(h,d,{c:x.c.filter(c=>c!=='b'),mk:x.mk});const p=pick(bT,d);if(p){const y=cellOf(p,d);setCell(p,d,{c:[...y.c,'b'],mk:y.mk});n++}else setCell(h,d,x)}}
-    if(!filled('g',d).length){const p=pick(gT,d);if(p){const y=cellOf(p,d);setCell(p,d,{c:[...y.c,'g'],mk:y.mk});n++}}}
+    if(!filled('g',d).length&&!filled('g11',d).length){const p=pick(gT,d);if(p){const y=cellOf(p,d);setCell(p,d,{c:[...y.c,'g'],mk:y.mk});n++}else{const q=pickG11(d);if(q){const y=cellOf(q,d);setCell(q,d,{c:[...y.c,'g11'],mk:y.mk});n++}}}}
   /* v79: שוויון בבקרי צד ב בין מתמחי ב+ג/כירורגיה: מי שיש לו הרבה בקרי ב עובר לבוקר ג, ומי שיש לו מעט מקבל את בוקר ב */
   const bc=p=>{let k=0;for(let d=1;d<=N;d++)if(cellOf(p,d).c.includes('b'))k++;return k};
   for(let it=0;it<40;it++){let moved=false;
@@ -726,6 +739,10 @@ function fillHomeMornings(){analyzeErrsBase=analyze().errs;const N=dim(),ids=ros
         if(!filled('g',d).length){const h2=cellOf(h,d);setCell(h,d,{c:[...h2.c,'g'],mk:h2.mk})}
         const A=analyze();if(A.errs===0||A.errs<=analyzeErrsBase){moved=true;n++;break}M().cells=JSON.parse(snap)}}
     if(!moved)break}
+  /* v91: מי מצד ב/ג שאמור לעבוד באותו בוקר (יום חול, לא בחופש/חסימה, לא אחרי תורנות, בלי תורנות באותו יום) ולא שובץ — מגיע כבוקר צד ב/ג נוסף */
+  {const bxT=typeBy('bx');if(bxT)for(let d=1;d<=N;d++){if(!need('b',d))continue;
+    for(const p of home){const y=cellOf(p,d);if(y.c.length||['vac','off','soft'].includes(y.mk))continue;const e=evaluate(p,bxT,d,buildCtx());if(e.hard)continue;
+      const e0=analyze().errs;setCell(p,d,{c:['bx'],mk:y.mk});if(analyze().errs>e0){setCell(p,d,y);continue}n++}}}
   return n}
 let analyzeErrsBase=0;
 function autofill(){
@@ -1709,7 +1726,7 @@ async function pullRequests(auto){
   }catch(e){toast('משיכת הבקשות נכשלה: '+e.message,4500)}
   finally{pulling=false}
 }
-const BOARD_COLS_DEFAULT='בוקר 1-6: m\nלילה 1-6: n\nאגף ג: p\nמהלכים פנימית: c\nכירורגיה בוקר: mc\nכירורגיה ערב: nc\nטיפול נמרץ: i\nאורתופדיה: o\nילדים: k\nבוקר צד ב: b\nתורנות צד ב: v, bv\nמד״א: a\nבוקר אורתופדיה: z\nסטאז׳ר: t';
+const BOARD_COLS_DEFAULT='בוקר 1-6: m\nלילה 1-6: n\nאגף ג: p\nמהלכים פנימית: c\nכירורגיה בוקר: mc\nכירורגיה ערב: nc\nטיפול נמרץ: i\nאורתופדיה: o\nילדים: k\nבוקר צד ב: b\nבוקר צד ג: g, g11, bx\nתורנות צד ב: v, bv\nמד״א: a\nבוקר אורתופדיה: z\nסטאז׳ר: t';
 const ENG_M=['January','February','March','April','May','June','July','August','September','October','November','December'];
 /* לשוניות בפורמט הישן של לוח התורנויות (כמו אוקטובר): כותרות אחרות */
 const LEGACY_COLS=[['בוקר א','m'],['לילה א','n'],['בוקר ב','b'],['בוקר כירורגיה','mc'],['ערב כירורגיה','nc'],['תורנות ב','v,bv'],['פנימית','p'],['פנימית ב','c'],['אורטופדיה','o'],['ילדים','k'],['טיפול נמרץ','i'],['מד״א','a'],['אורטו בוקר','z'],['אגף ג','g']].map(([h,c])=>({h,old:[],c:c.split(',')}));
@@ -1720,7 +1737,8 @@ function boardRows(){const N=dim(),cols=boardCols();const rows=[['','יום',...
   for(let d=1;d<=N;d++){const row=[d,WD[wd(d)]];
     for(const col of cols){const parts=[];const ppl=col.c.map(code=>({code,ps:filled(code,d)})).filter(x=>x.ps.length);
       const all=[...new Set(ppl.flatMap(x=>x.ps))];
-      if(all.length===1||ppl.length<=1)parts.push(all.map(pname).join(' / '));
+      const pn11=p=>{const c=cellOf(p,d).c;return pname(p)+(col.c.includes('g11')&&c.includes('g11')?' (מ־11)':col.c.includes('bx')&&c.includes('bx')?' (נוסף)':'')};
+      if(all.length===1||ppl.length<=1||ppl.every(x=>['g','g11','bx'].includes(x.code)))parts.push(all.map(pn11).join(' / '));
       else parts.push(ppl.map(x=>`${x.ps.map(pname).join('+')} (${typeBy(x.code)?.short||x.code})`).join(' / '));
       const ex=(M().ext||{})[col.h+'|'+d];if(ex)parts.push((parts.join('')?' / ':'')+ex);
       row.push(parts.join(''))}
