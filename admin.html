@@ -320,6 +320,8 @@ for(const key in S.months){const mo=S.months[key];if(!mo.autoHol){const a=autoTy
 if(!S.v22){S.v22=1;const m=S.types.find(t=>t.code==='m');if(m&&m.sigReq){m.sigReq[5]=0;m.sigReq[6]=0}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* v78: מד״א גם לרוטציונרים (בוקר אחד לכל רוטציונר בפנימית) */
 /* v91: בוקר צד ג מ־11 — מי שעושה תורנות באותו יום יכול להגיע לבוקר צד ג מ־11:00, רק כשאין מישהו פנוי לבוקר מלא */
+/* v93: נועה רק בבוקר צד ב — לא משובצת בבוקר צד ג (גם לא מ־11) */
+if(!S.v26){S.v26=1;const no=S.people.find(p=>norm(p.name)==='נועה');if(no){no.rules=no.rules||{};no.rules.noCodes=[...new Set([...(no.rules.noCodes||[]),'g','g11'])];no.rules.prefB=true}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.v25){S.v25=1;const no=S.people.find(p=>norm(p.name)==='נועה');if(no){no.rules=no.rules||{};if(no.rules.prefB===undefined)no.rules.prefB=true}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.v24){S.v24=1;if(!S.types.some(t=>t.code==='g11')){const g=S.types.find(t=>t.code==='g');const t=T('g11','בוקר צד ג מ־11 (למי שבתורנות באותו יום)','ג׳11','day','11:00','16:00',g?g.groups.slice():['R'],[0,0,0,0,0,0,0],'slate');S.types.splice(S.types.indexOf(g)+1,0,{...t,signer:false,loc:'צד ג',extra:false,internal:false,restrict:false,filler:false,late:false,sigReq:null,forSigners:false})}
   if(!S.types.some(t=>t.code==='bx')){const g=S.types.find(t=>t.code==='g11');const t=T('bx','בוקר צד ב/ג נוסף','ב/ג+','day','08:00','16:00',g?g.groups.slice():['R'],[0,0,0,0,0,0,0],'slate');S.types.splice(S.types.indexOf(g)+1,0,{...t,signer:false,loc:'',extra:false,internal:false,restrict:false,filler:false,late:false,sigReq:null,forSigners:false})}
