@@ -320,6 +320,7 @@ for(const key in S.months){const mo=S.months[key];if(!mo.autoHol){const a=autoTy
 if(!S.v22){S.v22=1;const m=S.types.find(t=>t.code==='m');if(m&&m.sigReq){m.sigReq[5]=0;m.sigReq[6]=0}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* v78: מד״א גם לרוטציונרים (בוקר אחד לכל רוטציונר בפנימית) */
 /* v91: בוקר צד ג מ־11 — מי שעושה תורנות באותו יום יכול להגיע לבוקר צד ג מ־11:00, רק כשאין מישהו פנוי לבוקר מלא */
+if(!S.v25){S.v25=1;const no=S.people.find(p=>norm(p.name)==='נועה');if(no){no.rules=no.rules||{};if(no.rules.prefB===undefined)no.rules.prefB=true}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.v24){S.v24=1;if(!S.types.some(t=>t.code==='g11')){const g=S.types.find(t=>t.code==='g');const t=T('g11','בוקר צד ג מ־11 (למי שבתורנות באותו יום)','ג׳11','day','11:00','16:00',g?g.groups.slice():['R'],[0,0,0,0,0,0,0],'slate');S.types.splice(S.types.indexOf(g)+1,0,{...t,signer:false,loc:'צד ג',extra:false,internal:false,restrict:false,filler:false,late:false,sigReq:null,forSigners:false})}
   if(!S.types.some(t=>t.code==='bx')){const g=S.types.find(t=>t.code==='g11');const t=T('bx','בוקר צד ב/ג נוסף','ב/ג+','day','08:00','16:00',g?g.groups.slice():['R'],[0,0,0,0,0,0,0],'slate');S.types.splice(S.types.indexOf(g)+1,0,{...t,signer:false,loc:'',extra:false,internal:false,restrict:false,filler:false,late:false,sigReq:null,forSigners:false})}
   if(S.settings.boardCols&&!/g11/.test(S.settings.boardCols))S.settings.boardCols=S.settings.boardCols.replace(/^(\s*בוקר צד ג\s*:\s*g)\s*$/m,'$1, g11, bx');try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -719,7 +720,7 @@ function can24(pid,d,ctx,mcT,ncT,ignorePid){
 function fillHomeMornings(){analyzeErrsBase=analyze().errs;const N=dim(),ids=rosterIds(),home=ids.filter(p=>homeOf(p)==='b');if(!home.length)return 0;let n=0;const bT=typeBy('b'),gT=typeBy('g');if(!bT||!gT)return 0;
   const cnt=p=>{let k=0;for(let d=1;d<=N;d++)if(cellOf(p,d).c.some(c=>c==='b'||c==='g'))k++;return k};
   const cntB=p=>{let k=0;for(let d=1;d<=N;d++)if(cellOf(p,d).c.includes('b'))k++;return k};
-  const pick=(t,d)=>{const ctx=buildCtx();let top=null,ts=-1e9;for(const p of home){const e=evaluate(p,t,d,ctx);if(e.hard)continue;const sc=(t.code==='b'?-3*cntB(p)-cnt(p):-3*cnt(p))+e.score*0.1;if(sc>ts){ts=sc;top=p}}return top};
+  const pick=(t,d)=>{const ctx=buildCtx();let top=null,ts=-1e9;for(const p of home){const e=evaluate(p,t,d,ctx);if(e.hard)continue;const pb=rulesOf(p).prefB?(t.code==='b'?8:-8):0;const sc=(t.code==='b'?-3*cntB(p)-cnt(p):-3*cnt(p))+e.score*0.1+pb;if(sc>ts){ts=sc;top=p}}return top};
   /* v91: אין מי שפנוי לבוקר צד ג מלא — מי שבתורנות (16:00) באותו יום מגיע מ־11:00 */
   const g11T=typeBy('g11');
   const pickG11=d=>{if(!g11T)return null;const e0=analyze().errs;let top=null,ts=-1e9;
@@ -733,12 +734,17 @@ function fillHomeMornings(){analyzeErrsBase=analyze().errs;const N=dim(),ids=ros
   /* v79: שוויון בבקרי צד ב בין מתמחי ב+ג/כירורגיה: מי שיש לו הרבה בקרי ב עובר לבוקר ג, ומי שיש לו מעט מקבל את בוקר ב */
   const bc=p=>{let k=0;for(let d=1;d<=N;d++)if(cellOf(p,d).c.includes('b'))k++;return k};
   for(let it=0;it<40;it++){let moved=false;
-    for(let d=1;d<=N&&!moved;d++){if(!need('b',d))continue;const h=filled('b',d)[0];if(!h||!home.includes(h))continue;
+    for(let d=1;d<=N&&!moved;d++){if(!need('b',d))continue;const h=filled('b',d)[0];if(!h||!home.includes(h)||rulesOf(h).prefB)continue;
       for(const q of home){if(q===h||bc(h)-bc(q)<2)continue;const qc=cellOf(q,d);if(qc.c.length&&!(qc.c.length===1&&qc.c[0]==='g'))continue;
         const snap=JSON.stringify(M().cells);const hc=cellOf(h,d);setCell(h,d,{c:hc.c.filter(c=>c!=='b'),mk:hc.mk});const q0=cellOf(q,d);const hadG=q0.c.includes('g');setCell(q,d,{c:q0.c.filter(c=>c!=='g').concat('b'),mk:q0.mk});
         if(!filled('g',d).length){const h2=cellOf(h,d);setCell(h,d,{c:[...h2.c,'g'],mk:h2.mk})}
         const A=analyze();if(A.errs===0||A.errs<=analyzeErrsBase){moved=true;n++;break}M().cells=JSON.parse(snap)}}
     if(!moved)break}
+  /* v92: מי שמסומן "מעדיף צד ב" (כלל אישי prefB) מקבל את בוקר צד ב במידת האפשר: אם הוא בבוקר צד ג/נוסף והבוקר בצד ב אצל מישהו אחר — מחליפים ביניהם */
+  for(let d=1;d<=N;d++){if(!need('b',d))continue;const h=filled('b',d)[0];if(!h||rulesOf(h).prefB)continue;
+    for(const q of home){if(!rulesOf(q).prefB)continue;const qc=cellOf(q,d);const qg=qc.c.find(c=>c==='g'||c==='bx');if(!qg)continue;
+      const snap=JSON.stringify(M().cells),e0=analyze().errs;const hc=cellOf(h,d);setCell(h,d,{c:hc.c.filter(c=>c!=='b').concat(qg),mk:hc.mk});setCell(q,d,{c:qc.c.filter(c=>c!==qg).concat('b'),mk:qc.mk});
+      if(analyze().errs>e0)M().cells=JSON.parse(snap);else n++;break}}
   /* v91: מי מצד ב/ג שאמור לעבוד באותו בוקר (יום חול, לא בחופש/חסימה, לא אחרי תורנות, בלי תורנות באותו יום) ולא שובץ — מגיע כבוקר צד ב/ג נוסף */
   {const bxT=typeBy('bx');if(bxT)for(let d=1;d<=N;d++){if(!need('b',d))continue;
     for(const p of home){const y=cellOf(p,d);if(y.c.length||['vac','off','soft'].includes(y.mk))continue;const e=evaluate(p,bxT,d,buildCtx());if(e.hard)continue;
