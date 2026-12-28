@@ -758,7 +758,10 @@ function fillHomeMornings(){analyzeErrsBase=analyze().errs;const N=dim(),ids=ros
   /* v91: מי מצד ב/ג שאמור לעבוד באותו בוקר (יום חול, לא בחופש/חסימה, לא אחרי תורנות, בלי תורנות באותו יום) ולא שובץ — מגיע כבוקר צד ב/ג נוסף */
   {const bxT=typeBy('bx');if(bxT)for(let d=1;d<=N;d++){if(!need('b',d))continue;
     for(const p of home){const y=cellOf(p,d);if(y.c.length||['vac','off','soft'].includes(y.mk))continue;const e=evaluate(p,bxT,d,buildCtx());if(e.hard)continue;
-      const e0=analyze().errs;setCell(p,d,{c:['bx'],mk:y.mk});if(analyze().errs>e0){setCell(p,d,y);continue}n++}}}
+      const e0=analyze().errs;const zT=typeBy('z');
+      /* v95: מתמחה "נוסף" משובץ קודם בבוקר אורתופדיה (אם פנוי באותו יום), ורק אחרת כבוקר צד ב/ג נוסף */
+      if(zT&&!filled('z',d).length&&!evaluate(p,zT,d,buildCtx()).hard){setCell(p,d,{c:['z'],mk:y.mk});if(analyze().errs<=e0){n++;continue}setCell(p,d,y)}
+      setCell(p,d,{c:['bx'],mk:y.mk});if(analyze().errs>e0){setCell(p,d,y);continue}n++}}}
   return n}
 let analyzeErrsBase=0;
 function autofill(){
