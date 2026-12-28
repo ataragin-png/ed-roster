@@ -280,6 +280,7 @@ function defaultTypes(){
     T('g','בוקר צד ג','ג׳','day','08:00','16:00',['R'],none,'slate'),
     T('g11','בוקר צד ב/ג ביום תורנות (מ־11)','ב/ג ת׳','day','11:00','16:00',['R'],none,'slate'),
     T('bx','בוקר צד ב/ג נוסף','ב/ג+','day','08:00','16:00',['R'],none,'slate'),
+    T('cm','מהלכים בוקר','מה״ב','day','08:00','16:00',['R'],none,'slate'),
     T('p','תורנות צד ג (פנימית)','פנ׳','duty','16:00','08:00',['A','R'],none,'rose'),
     T('c','מהלכים פנימית (פנימית ב)','מהל פנ','duty','16:00','08:00',['A','R'],none,'rose'),
     T('mc','בוקר מהלכים כירורגיה','כיר ב','shift','09:00','21:00',['A','R'],wkd,'olive'),
@@ -320,6 +321,9 @@ for(const key in S.months){const mo=S.months[key];if(!mo.autoHol){const a=autoTy
 if(!S.v22){S.v22=1;const m=S.types.find(t=>t.code==='m');if(m&&m.sigReq){m.sigReq[5]=0;m.sigReq[6]=0}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* v78: מד״א גם לרוטציונרים (בוקר אחד לכל רוטציונר בפנימית) */
 /* v91: בוקר צד ג מ־11 — מי שעושה תורנות באותו יום יכול להגיע לבוקר צד ג מ־11:00, רק כשאין מישהו פנוי לבוקר מלא */
+/* v96: עמודה חדשה "מהלכים בוקר" בסוף הלוח — כשיש יותר ממתמחה אחד בבוקר צד ג, אחד מהם עובר למהלכים בוקר */
+if(!S.v28){S.v28=1;if(!S.types.some(t=>t.code==='cm')){const g=S.types.find(t=>t.code==='bx')||S.types.find(t=>t.code==='g');const t=T('cm','מהלכים בוקר','מה״ב','day','08:00','16:00',g?g.groups.slice():['R'],[0,0,0,0,0,0,0],'slate');S.types.splice(S.types.indexOf(g)+1,0,{...t,signer:false,loc:'',extra:false,internal:false,restrict:false,filler:false,late:false,sigReq:null,forSigners:false})}
+  if(S.settings.boardCols&&!/:\s*cm\s*$/m.test(S.settings.boardCols))S.settings.boardCols=S.settings.boardCols.replace(/\s*$/,'')+'\nמהלכים בוקר: cm';try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* v94: מתמחי ב+ג בימי תורנות (חוץ מטיפול נמרץ) מופיעים גם בבוקר צד ב/ג (מגיעים מ־11, בלי סימון ליד השם) */
 if(!S.v27){S.v27=1;const g=S.types.find(t=>t.code==='g11');if(g){g.loc='';g.name='בוקר צד ב/ג ביום תורנות (מ־11)';g.short='ב/ג ת׳'}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 /* v93: נועה רק בבוקר צד ב — לא משובצת בבוקר צד ג (גם לא מ־11) */
@@ -755,6 +759,12 @@ function fillHomeMornings(){analyzeErrsBase=analyze().errs;const N=dim(),ids=ros
       if(y.c.some(c=>['b','g','g11','bx'].includes(c)))continue;const ts_=y.c.map(typeBy);if(!ts_.every(t=>t&&t.kind==='duty'&&t.start==='16:00'&&t.code!=='i'))continue;
       const snap=JSON.stringify(M().cells),e0=analyze().errs;setCell(p,d,{c:[],mk:y.mk});const e=evaluate(p,gT2,d,buildCtx());M().cells=JSON.parse(snap);if(e.hard)continue;
       setCell(p,d,{c:[...y.c,'g11'],mk:y.mk});if(analyze().errs>e0){M().cells=JSON.parse(snap);continue}n++}}}
+  /* v96: יותר ממתמחה אחד בבוקר צד ג → אחד מהם (עדיף מי שבתורנות באותו יום) עובר ל"מהלכים בוקר" */
+  {const cmT=typeBy('cm');if(cmT)for(let d=1;d<=N;d++){if(!need('b',d))continue;if(filled('cm',d).length)continue;
+    const G=[...filled('g',d),...filled('g11',d)];if(G.length<2)continue;
+    const mv=filled('g11',d).find(p=>rulesOf(p).noCodes?.includes('cm')!==true)||G.find(p=>!(rulesOf(p).noCodes||[]).includes('cm'));if(!mv)continue;
+    const y=cellOf(mv,d),from=y.c.includes('g11')?'g11':'g';const snap=JSON.stringify(M().cells),e0=analyze().errs;
+    setCell(mv,d,{c:y.c.filter(c=>c!==from).concat('cm'),mk:y.mk});if(analyze().errs>e0)M().cells=JSON.parse(snap);else n++}}
   /* v91: מי מצד ב/ג שאמור לעבוד באותו בוקר (יום חול, לא בחופש/חסימה, לא אחרי תורנות, בלי תורנות באותו יום) ולא שובץ — מגיע כבוקר צד ב/ג נוסף */
   {const bxT=typeBy('bx');if(bxT)for(let d=1;d<=N;d++){if(!need('b',d))continue;
     for(const p of home){const y=cellOf(p,d);if(y.c.length||['vac','off','soft'].includes(y.mk))continue;const e=evaluate(p,bxT,d,buildCtx());if(e.hard)continue;
@@ -1745,7 +1755,7 @@ async function pullRequests(auto){
   }catch(e){toast('משיכת הבקשות נכשלה: '+e.message,4500)}
   finally{pulling=false}
 }
-const BOARD_COLS_DEFAULT='בוקר 1-6: m\nלילה 1-6: n\nאגף ג: p\nמהלכים פנימית: c\nכירורגיה בוקר: mc\nכירורגיה ערב: nc\nטיפול נמרץ: i\nאורתופדיה: o\nילדים: k\nבוקר צד ב: b\nבוקר צד ג: g, g11, bx\nתורנות צד ב: v, bv\nמד״א: a\nבוקר אורתופדיה: z\nסטאז׳ר: t';
+const BOARD_COLS_DEFAULT='בוקר 1-6: m\nלילה 1-6: n\nאגף ג: p\nמהלכים פנימית: c\nכירורגיה בוקר: mc\nכירורגיה ערב: nc\nטיפול נמרץ: i\nאורתופדיה: o\nילדים: k\nבוקר צד ב: b\nבוקר צד ג: g, g11, bx\nתורנות צד ב: v, bv\nמד״א: a\nבוקר אורתופדיה: z\nסטאז׳ר: t\nמהלכים בוקר: cm';
 const ENG_M=['January','February','March','April','May','June','July','August','September','October','November','December'];
 /* לשוניות בפורמט הישן של לוח התורנויות (כמו אוקטובר): כותרות אחרות */
 const LEGACY_COLS=[['בוקר א','m'],['לילה א','n'],['בוקר ב','b'],['בוקר כירורגיה','mc'],['ערב כירורגיה','nc'],['תורנות ב','v,bv'],['פנימית','p'],['פנימית ב','c'],['אורטופדיה','o'],['ילדים','k'],['טיפול נמרץ','i'],['מד״א','a'],['אורטו בוקר','z'],['אגף ג','g']].map(([h,c])=>({h,old:[],c:c.split(',')}));
