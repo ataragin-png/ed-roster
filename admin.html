@@ -692,8 +692,37 @@ function evaluate(pid,t,d,ctx){
   if(isMornT(pid,t))score-=2.5*dev('mo');
   if(isNightT(pid,t))score-=2.5*dev('ni');
   if(isWeekend(d)&&!ctx.days[pid].has(d)){score-=4*dev('wk');if(c.wk)why.push(`${c.wk} סופ״ש/חג`)}
+  /* v98: איזון שוכבים (m/n) מול מהלכים (mc/nc) לאורך חודשיים + מניעת רצף של יותר מ־3 באותו מקום */
   return{hard,why,score};
 }
+function wrAdj(pid,d,cat){let s=0,w='';const h=wrHist(pid);const tot=h.w+h.r;const share=tot?h.r/tot:0;const gap=(wrTarget()-share)*Math.min(tot+1,14);
+  s+=cat==='r'?2*gap:-2*gap;const run=wrRun(pid,d,cat);if(run>3){s-=8*(run-3);w=`רצף ${run} ${cat==='r'?'מהלכים':'שוכבים'}`}
+  else{const prev=wrPrevRun(pid,d);if(prev.n>=3&&prev.cat!==cat){s+=4;w='שובר רצף '+(prev.cat==='r'?'מהלכים':'שוכבים')}}return{s,why:w}}
+function wrCat(code){return code==='m'||code==='n'?'w':code==='mc'||code==='nc'?'r':null}
+function prevMonthKey(){const[y,m]=ym();return m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`}
+/* רצף משמרות אגף א לפי סדר הימים: סוף החודש הקודם + החודש הנוכחי */
+function wrSeqOf(pid){const out=[];const pk=prevMonthKey(),pm=S.months[pk];
+  if(pm&&pm.cells){const [py,pmn]=pk.split('-').map(Number);const pn=new Date(py,pmn,0).getDate();for(let d=Math.max(1,pn-12);d<=pn;d++){const c=(pm.cells[pid+'|'+d]||{}).c||[];for(const x of c){const k=wrCat(x);if(k)out.push({d:d-pn,k})}}}
+  const N=dim();for(let d=1;d<=N;d++)for(const x of cellOf(pid,d).c){const k=wrCat(x);if(k)out.push({d,k})}return out}
+function wrHist(pid){let w=0,r=0;const pk=prevMonthKey(),pm=S.months[pk];
+  if(pm&&pm.cells)for(const k in pm.cells){if(!k.startsWith(pid+'|'))continue;for(const x of pm.cells[k].c||[]){const c=wrCat(x);if(c==='w')w++;else if(c==='r')r++}}
+  for(const y of wrSeqOf(pid))if(y.d>0){if(y.k==='w')w++;else r++}return{w,r}}
+function wrTarget(){const N=dim();let w=0,r=0;for(let d=1;d<=N;d++){w+=need('m',d)+need('n',d);r+=need('mc',d)+need('nc',d)}return w+r?r/(w+r):0.35}
+function wrRun(pid,d,cat){const seq=wrSeqOf(pid).filter(y=>y.d!==d);seq.push({d,k:cat});seq.sort((a,b)=>a.d-b.d);const i=seq.findIndex(y=>y.d===d&&y.k===cat);let n=1;for(let j=i-1;j>=0&&seq[j].k===cat;j--)n++;for(let j=i+1;j<seq.length&&seq[j].k===cat;j++)n++;return n}
+function wrPrevRun(pid,d){const seq=wrSeqOf(pid).filter(y=>y.d<d).sort((a,b)=>a.d-b.d);if(!seq.length)return{n:0,cat:null};const cat=seq[seq.length-1].k;let n=0;for(let j=seq.length-1;j>=0&&seq[j].k===cat;j--)n++;return{n,cat}}
+/* v98: איזון שוכבים/מהלכים — החלפות באותו יום ובאותן שעות בין מתמחי אגף א (בוקר אגף א ⟷ בוקר מהלכים, לילה ⟷ ערב מהלכים), כך שאין רצף של יותר מ־3 באותו מקום והחלוקה לאורך חודשיים מאוזנת */
+function wrCost(pid){const seq=wrSeqOf(pid);let c=0,run=0,l=null;for(const y of seq){run=y.k===l?run+1:1;l=y.k;if(run>3&&y.d>0)c+=10*(run-3)}
+  const h=wrHist(pid),tot=h.w+h.r;if(tot)c+=40*Math.pow(h.r/tot-wrTarget(),2)*tot;return c}
+function balanceWardRounds(maxIter){const ids=rosterIds().filter(p=>M().roster[p].group==='A');const N=dim();const PAIRS=[['m','mc'],['n','nc']];let n=0,it=0;
+  const ok=(p,code,d)=>{const r=rulesOf(p);if((r.noCodes||[]).includes(code))return false;const pr=(M().roster[p].pref||{})[code];if(pr===-1)return false;if(softHit(p,typeBy(code),d))return false;return true};
+  let improved=true;while(improved&&it<(maxIter||6)){improved=false;it++;
+    for(let d=1;d<=N;d++)for(const [w,r] of PAIRS){const W=ids.filter(p=>cellOf(p,d).c.includes(w)),R=ids.filter(p=>{const c=cellOf(p,d).c;return c.includes(r)&&!(c.includes('mc')&&c.includes('nc'))});
+      for(const a of W)for(const b of R){if(a===b)continue;if(!ok(a,r,d)||!ok(b,w,d))continue;
+        const before=wrCost(a)+wrCost(b),e0=analyze().errs;const ca=cellOf(a,d),cb=cellOf(b,d);
+        setCell(a,d,{c:ca.c.map(x=>x===w?r:x),mk:ca.mk});setCell(b,d,{c:cb.c.map(x=>x===r?w:x),mk:cb.mk});
+        if(wrCost(a)+wrCost(b)<before-0.5&&analyze().errs<=e0){n++;improved=true;break}
+        setCell(a,d,ca);setCell(b,d,cb)}}}
+  return n}
 function commit(ctx,pid,t,d){if(t.internal&&isWeekend(d))ctx.intWk=(ctx.intWk||0)+1;const x=iv(t.code,d),c=ctx.cnt[pid],G=ctx.gs[M().roster[pid].group];ctx.cc[pid][t.code]=(ctx.cc[pid][t.code]||0)+1;ctx.iv[pid].push({d,...x,ni:isNight(t),k:t.kind,c:t.code});if(t.loc)(ctx.occ[t.loc]=ctx.occ[t.loc]||[]).push({pid,...x});addUnits(c,pid,t,d,1);if(isMornT(pid,t)){c.mo++;G.mo++}if(isNightT(pid,t)){c.ni++;G.ni++}if(isWeekend(d)&&!ctx.days[pid].has(d)){c.wk++;G.wk++}ctx.days[pid].add(d)}
 
 function uncommit(ctx,pid,t,d){if(t.internal&&isWeekend(d))ctx.intWk--;const x=iv(t.code,d),c=ctx.cnt[pid],G=ctx.gs[M().roster[pid].group];ctx.cc[pid][t.code]=(ctx.cc[pid][t.code]||1)-1;
@@ -886,8 +915,9 @@ function autofill(){
   pushUndo();
   for(const p of best.picks){const cl=cellOf(p.pid,p.d);setCell(p.pid,p.d,{c:[...cl.c,p.code],mk:cl.mk})}
   const hm=fillHomeMornings();
+  const wb=balanceWardRounds();
   save();render();
-  const msg=[`שובצו ${best.picks.length} משבצות`];if(hm)msg.push(`${hm} בקרים בצד ב/ג למתמחי ב+ג`);
+  const msg=[`שובצו ${best.picks.length} משבצות`];if(hm)msg.push(`${hm} בקרים בצד ב/ג למתמחי ב+ג`);if(wb)msg.push(`${wb} החלפות שוכבים/מהלכים לאיזון`);
   if(best.unfilled)msg.push(`${best.unfilled} משבצות חובה נשארו ריקות`);
   if(intMin&&best.intN<intMin)msg.push(`פנימית ${best.intN} מתוך ${intMin}`);
   if(best.noSig)msg.push(`ב־${best.noSig} לילות אין חותם שחרור`);
