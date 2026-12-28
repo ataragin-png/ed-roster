@@ -759,15 +759,15 @@ function fillHomeMornings(){analyzeErrsBase=analyze().errs;const N=dim(),ids=ros
       if(y.c.some(c=>['b','g','g11','bx'].includes(c)))continue;const ts_=y.c.map(typeBy);if(!ts_.every(t=>t&&t.kind==='duty'&&t.start==='16:00'&&t.code!=='i'))continue;
       const snap=JSON.stringify(M().cells),e0=analyze().errs;setCell(p,d,{c:[],mk:y.mk});const e=evaluate(p,gT2,d,buildCtx());M().cells=JSON.parse(snap);if(e.hard)continue;
       setCell(p,d,{c:[...y.c,'g11'],mk:y.mk});if(analyze().errs>e0){M().cells=JSON.parse(snap);continue}n++}}}
-  /* v97: מתמחה ב+ג בלי תורנות צד ב בשישי — חייב בוקר צד ג בשישי אחד; אם יש לו תורנות אגף ג בשישי, עדיף הבוקר באותו שישי (מגיע מ־11) */
-  {const gT=typeBy('g'),gT2=typeBy('g11');if(gT)for(const p of home){if(!/ב\s*\+\s*ג/.test(M().roster[p].rot||''))continue;
+  /* v97: מתמחה ב+ג בלי תורנות צד ב בשישי — חייב בוקר צד ג בשישי אחד; אם יש לו תורנות אגף ג בשישי, עדיף הבוקר באותו שישי (בשישי מגיע מ־08:00) */
+  {const gT=typeBy('g');if(gT)for(const p of home){if(!/ב\s*\+\s*ג/.test(M().roster[p].rot||''))continue;
     const fr=[];for(let d=1;d<=N;d++)if(wd(d)===5)fr.push(d);
     if(fr.some(d=>cellOf(p,d).c.some(c=>c==='v'||c==='bv')))continue;if(fr.some(d=>cellOf(p,d).c.some(c=>['g','g11','cm'].includes(c))))continue;
     const tryAdd=(d,code)=>{const y=cellOf(p,d);const snap=JSON.stringify(M().cells),e0=analyze().errs;
-      if(code==='g11'){setCell(p,d,{c:[],mk:y.mk});const e=evaluate(p,gT2,d,buildCtx());M().cells=JSON.parse(snap);if(e.hard)return false}
+      if(code==='gd'){code='g';setCell(p,d,{c:[],mk:y.mk});const e=evaluate(p,gT,d,buildCtx());M().cells=JSON.parse(snap);if(e.hard)return false}
       else{if(y.c.length||['vac','off'].includes(y.mk))return false;if(evaluate(p,gT,d,buildCtx()).hard)return false}
       setCell(p,d,{c:[...y.c,code],mk:y.mk});if(analyze().errs>e0){M().cells=JSON.parse(snap);return false}n++;return true};
-    let done=false;for(const d of fr){const y=cellOf(p,d);if(gT2&&y.c.length&&y.c.every(c=>c==='p')&&y.mk!=='vac'&&tryAdd(d,'g11')){done=true;break}}
+    let done=false;for(const d of fr){const y=cellOf(p,d);if(y.c.length&&y.c.every(c=>c==='p')&&y.mk!=='vac'&&tryAdd(d,'gd')){done=true;break}}
     if(!done)for(const d of fr){if(cellOf(p,d).mk==='soft')continue;if(tryAdd(d,'g')){done=true;break}}
     if(!done)for(const d of fr){if(tryAdd(d,'g'))break}}}
   /* v96: יותר ממתמחה אחד בבוקר צד ג → אחד מהם (עדיף מי שבתורנות באותו יום) עובר ל"מהלכים בוקר" */
