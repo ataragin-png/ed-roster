@@ -1607,7 +1607,9 @@ function checkBlocks(key,g,blocks){
 function ensureMonth(key){
   if(S.months[key])return S.months[key];
   const src=S.months[S.cur].roster, roster={};
-  for(const id in src){const r=src[id];roster[id]={...blankRoster(r.group,r.rot,'',r.order),pref:{...(r.pref||{})}}}
+  /* v99: מי שסיים התמחות (תוכנית הסבבים שלו נגמרת לפני החודש הזה) לא מועתק לחודש החדש */
+  const finished=id=>{const pl=(S.rotPlan||{})[id];if(!pl)return false;const ks=Object.keys(pl).filter(k=>pl[k]).sort();return ks.length&&ks[ks.length-1]<key};
+  for(const id in src){if(finished(id))continue;const r=src[id];roster[id]={...blankRoster(r.group,r.rot,'',r.order),pref:{...(r.pref||{})}}}
   S.months[key]={roster,cells:{},dayTypes:autoTypes(key),autoHol:1,needOv:{}};applyPlan(key);
   return S.months[key];
 }
